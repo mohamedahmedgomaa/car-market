@@ -56,7 +56,7 @@ class CarMapper
         $dto->setSharesCount($model->shares_count ?? 0);
         $dto->setImages($model->relationLoaded('images') ? $model->images->toArray() : []);
         $dto->setFeatures($model->relationLoaded('features') ? $model->features->toArray() : []);
-        $dto->setFavorites($model->relationLoaded('favorites') ? $model->favorites->toArray() : []);
+        $dto->setFavorites($model->relationLoaded('favorites') ? $model->favorites->map->only(['id'])->values()->all() : []);
         $dto->setPriceHistories($model->relationLoaded('priceHistories') ? $model->priceHistories->toArray() : []);
         $dto->setCreatedAt($model->created_at);
         $dto->setUpdatedAt($model->updated_at);

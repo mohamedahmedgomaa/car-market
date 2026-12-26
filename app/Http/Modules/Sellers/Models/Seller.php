@@ -64,6 +64,10 @@ class Seller extends BaseAuthModel
     protected $hidden = [
         'password',
         'remember_token',
+        'business_license',
+        'bank_account',
+        'tax_number',
+        'tax_card_image',
     ];
 
     public function setFacebookUrlAttribute($value)
@@ -146,10 +150,6 @@ class Seller extends BaseAuthModel
             AllowedFilter::exact('store_name'),
             AllowedFilter::exact('store_description'),
             AllowedFilter::exact('store_logo'),
-            AllowedFilter::exact('business_license'),
-            AllowedFilter::exact('bank_account'),
-            AllowedFilter::exact('tax_number'),
-            AllowedFilter::exact('tax_card_image'),
             AllowedFilter::exact('is_verified'),
             AllowedFilter::exact('is_active'),
             AllowedFilter::exact('city_id'),

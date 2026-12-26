@@ -16,9 +16,15 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'force.seller' => \App\Http\Middleware\ForceSellerId::class,
             'force.filter.seller' => \App\Http\Middleware\ForceFilterSellerId::class,
+            'read.only' => \App\Http\Middleware\EnsureReadOnly::class,
         ]);
+
+        // This is an API only app: there is no login page to redirect guests to
+        $middleware->redirectGuestsTo(fn () => null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->shouldRenderJsonWhen(fn ($request, $e) => $request->is('api/*') || $request->expectsJson());
+
         $exceptions->render(function (\Illuminate\Http\Exceptions\PostTooLargeException $e, $request) {
             return response()->json([
                 'status' => 413,

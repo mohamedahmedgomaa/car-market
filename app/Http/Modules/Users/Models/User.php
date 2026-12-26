@@ -22,7 +22,6 @@ class User extends BaseAuthModel
             AllowedFilter::exact('id'),
             AllowedFilter::exact('name'),
             AllowedFilter::exact('email'),
-            AllowedFilter::exact('password'),
             AllowedFilter::exact('phone'),
             AllowedFilter::exact('is_active'),
             AllowedFilter::exact('created_at'),
@@ -38,5 +37,8 @@ class User extends BaseAuthModel
     protected $hidden = [
         'password',
         'remember_token',
+        'email',
+        'phone',
+        'email_verified_at',
     ];
 }

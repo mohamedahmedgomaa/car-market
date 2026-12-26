@@ -31,10 +31,46 @@ class NotificationService extends BaseApiService
             } elseif (auth('api')->check()) {
                 $filter['user_id'] = auth('api')->id();
             }
-            $request->query->set('filter', $filter);
+            // The query builder reads its filters from the current request
+            request()->query->set('filter', $filter);
         }
 
         return parent::index($request);
+    }
+
+    public function show(BaseRequest $request, int $id): JsonResponse
+    {
+        return $this->canAccess($id) ? parent::show($request, $id) : $this->responseWithError('Forbidden', 403);
+    }
+
+    public function store(BaseRequest $request): JsonResponse
+    {
+        return auth('api_admin')->check() ? parent::store($request) : $this->responseWithError('Forbidden', 403);
+    }
+
+    public function update(BaseRequest $request, int $id, bool $restore = false): JsonResponse
+    {
+        return auth('api_admin')->check()
+            ? parent::update($request, $id, $restore)
+            : $this->responseWithError('Forbidden', 403);
+    }
+
+    public function destroy(BaseRequest $request, int $id): JsonResponse
+    {
+        return $this->canAccess($id) ? parent::destroy($request, $id) : $this->responseWithError('Forbidden', 403);
+    }
+
+    private function canAccess(int $id): bool
+    {
+        if (auth('api_admin')->check()) {
+            return true;
+        }
+
+        [$column, $ownerId] = auth('api_seller')->check()
+            ? ['seller_id', auth('api_seller')->id()]
+            : ['user_id', auth('api')->id()];
+
+        return $ownerId && Notification::whereKey($id)->where($column, $ownerId)->exists();
     }
 
     public function markAsRead(int $id): JsonResponse

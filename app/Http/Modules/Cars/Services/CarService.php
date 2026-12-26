@@ -27,6 +27,8 @@ class CarService extends BaseApiService
     protected string $dtoClass = CarDto::class;
     protected string $mapperClass = CarMapper::class;
 
+    private const PUBLIC_STATUSES = ['approved', 'sold'];
+
     public function __construct(
         CarRepository $repository,
         protected AnalyticsTrackerService $analyticsTracker
@@ -40,15 +42,39 @@ class CarService extends BaseApiService
             $request->merge(['page' => 1]);
         }
 
-        if (auth('api_seller')->check()) {
-            $sellerId = auth('api_seller')->id();
-            $filter = (array) $request->input('filter', []);
-            $filter['seller_id'] = $sellerId;
-            $request->merge(['filter' => $filter]);
-            $request->query->set('filter', $filter);
+        // Seller routes are already limited to the seller's own cars by the force.filter.seller middleware
+        if (!auth('api_admin')->check() && !$request->is('api/seller/*')) {
+            $this->limitToPublicCars($request);
         }
 
         return parent::index($request);
+    }
+
+    /**
+     * Visitors only see published cars, and can only list their own favorites.
+     */
+    private function limitToPublicCars(BaseRequest $request): void
+    {
+        $filter = (array) $request->query('filter', []);
+
+        $requested = array_filter(explode(',', (string) ($filter['status'] ?? ''))) ?: self::PUBLIC_STATUSES;
+        $filter['status'] = implode(',', array_intersect($requested, self::PUBLIC_STATUSES)) ?: 'none';
+
+        if (!empty($filter['user_id'])) {
+            // No match for guests (0 would be ignored by the scope)
+            $filter['user_id'] = auth('api')->id() ?? -1;
+        }
+
+        // The query builder reads its filters from the current request
+        request()->query->set('filter', $filter);
+        $request->merge(['filter' => $filter]);
+    }
+
+    private function canView(Car $car): bool
+    {
+        return in_array($car->status, self::PUBLIC_STATUSES, true)
+            || auth('api_admin')->check()
+            || (auth('api_seller')->check() && (int) auth('api_seller')->id() === (int) $car->seller_id);
     }
 
     public function show(BaseRequest $request, int $id): JsonResponse
@@ -75,7 +101,7 @@ class CarService extends BaseApiService
                 ->with($relations)
                 ->find($id);
 
-            if ($car) {
+            if ($car && $this->canView($car)) {
                 $this->analyticsTracker->track(
                     AnalyticsEvent::EVENT_CAR_VIEW,
                     (int) $car->seller_id,

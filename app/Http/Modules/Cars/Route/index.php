@@ -9,6 +9,6 @@ Route::post('cars/bulk-status', [CarController::class, 'bulkUpdateStatus']);
 Route::patch('cars/{car}/status', [CarController::class, 'updateStatus']);
 Route::patch('cars/{car}/seller-status', [CarController::class, 'updateSellerStatus']);
 
-Route::middleware('auth:api')->group(function () {
+Route::middleware('auth:api')->withoutMiddleware('read.only')->group(function () {
     Route::post('/cars/{car}/favorite', [CarController::class, 'toggleFavoriteCar']);
 });

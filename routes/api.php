@@ -7,8 +7,6 @@ use App\Http\Modules\Sellers\Controllers\AnalyticsTrackingController;
 use App\Http\Modules\Sellers\Controllers\SellerController;
 use App\Http\Modules\Sellers\Controllers\SellerReportController;
 use App\Http\Modules\Users\Controllers\UserController;
-use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -84,10 +82,11 @@ Route::prefix('admin/sellers/{sellerId}/reports')
 
 // Admin Auth Routes (بدون auth على login/register)
 Route::prefix('admin/auth')->group(function () {
-    Route::post('register', [AdminController::class, 'register']);
-    Route::post('login', [AdminController::class, 'login']);
+    Route::post('login', [AdminController::class, 'login'])->middleware('throttle:login');
 
     Route::middleware('auth:api_admin')->group(function () {
+        // Only an existing admin can create another admin
+        Route::post('register', [AdminController::class, 'register']);
         Route::get('me', [AdminController::class, 'me']);
         Route::post('me', [AdminController::class, 'me']);
         Route::post('logout', [AdminController::class, 'logout']);
@@ -99,13 +98,13 @@ Route::prefix('admin/auth')->group(function () {
  * ------------------------*/
 $sellerModules = [
     'Sellers',
-    'Brands',
-    'Models',
+    'Brands' => ['auth:api_seller', 'read.only'],
+    'Models' => ['auth:api_seller', 'read.only'],
     'Categories',
-    'Countries',
-    'Governorates',
-    'Cities',
-    'CarFeatures',
+    'Countries' => ['auth:api_seller', 'read.only'],
+    'Governorates' => ['auth:api_seller', 'read.only'],
+    'Cities' => ['auth:api_seller', 'read.only'],
+    'CarFeatures' => ['auth:api_seller', 'read.only'],
     'Notifications',
     'Cars' => ['auth:api_seller', 'force.seller', 'force.filter.seller'],
 ];
@@ -125,8 +124,10 @@ Route::prefix('seller/reports')
 
 // Seller Auth & Profile Routes
 Route::prefix('seller/auth')->group(function () {
-    Route::post('register', [SellerController::class, 'register']);
-    Route::post('login', [SellerController::class, 'login']);
+    Route::middleware('throttle:login')->group(function () {
+        Route::post('register', [SellerController::class, 'register']);
+        Route::post('login', [SellerController::class, 'login']);
+    });
 
     Route::middleware('auth:api_seller')->group(function () {
         Route::post('logout', [SellerController::class, 'logout']);
@@ -142,20 +143,21 @@ Route::prefix('seller/auth')->group(function () {
  * ------------------------*/
 $userModules = [
     'Sellers',
-    'Users',
     'Brands',
     'Models',
     'Countries',
     'Governorates',
     'CarFeatures',
     'Cities',
-    'FavoriteCars',
-    'Notifications',
     'Cars',
     'Banners',
+    // Personal data: only for the logged-in owner
+    'Users' => 'auth:api',
+    'FavoriteCars' => 'auth:api',
+    'Notifications' => 'auth:api,api_seller',
 ];
 
-$loadModuleRoutes($userModules, 'user');
+$loadModuleRoutes($userModules, 'user', 'read.only');
 
 // Dedicated fast home page endpoint
 Route::get('user/home', [HomeController::class, 'index']);
@@ -165,8 +167,10 @@ Route::middleware('throttle:60,1')->post('user/track-event', [AnalyticsTrackingC
 
 // User Auth Routes
 Route::prefix('user/auth')->group(function () {
-    Route::post('register', [UserController::class, 'register']);
-    Route::post('login', [UserController::class, 'login']);
+    Route::middleware('throttle:login')->group(function () {
+        Route::post('register', [UserController::class, 'register']);
+        Route::post('login', [UserController::class, 'login']);
+    });
 
     Route::middleware('auth:api')->group(function () {
         Route::post('logout', [UserController::class, 'logout']);
@@ -178,17 +182,3 @@ Route::middleware('throttle:10,1')->get(
     '/ai/search',
     [AiSearchController::class, 'search']
 );
-
-Route::get('/__migrate_pgsql_to_sqlite', static function () {
-    if (request('key') !== env('MIGRATION_KEY')) {
-        abort(403);
-    }
-
-    if (DB::connection('sqlite')->table('users')->count() > 0) {
-        return '❌ Migration already done';
-    }
-
-    Artisan::call('db:migrate-pgsql-to-sqlite');
-
-    return nl2br(Artisan::output());
-});
